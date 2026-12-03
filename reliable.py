@@ -156,10 +156,17 @@ def process_message(cfg, db, message, groq, gemini):
     except DuplicateKeyError:
         return
     session = db.bot_conversations.find_one({"_id": sender_key, "expiresAt": {"$gt": now}}) or {}
-    reply, history = reply_for(cfg, message, session.get("history", []), groq, gemini)
-    db.bot_conversations.update_one(
-        {"_id": sender_key}, {"$set": {"history": history, "expiresAt": now + SESSION_LIFETIME}}, upsert=True,
-    )
+    assistance_enabled = os.getenv("BOT_ASSISTANCE_ENABLED", "false").lower() == "true"
+    if assistance_enabled:
+        from assistance import respond
+        reply, history, referral_state = respond(cfg, message, session, groq, gemini)
+    else:
+        reply, history = reply_for(cfg, message, session.get("history", []), groq, gemini)
+        referral_state = None
+    updates = {"history": history, "expiresAt": now + SESSION_LIFETIME}
+    if assistance_enabled:
+        updates["referralState"] = referral_state
+    db.bot_conversations.update_one({"_id": sender_key}, {"$set": updates}, upsert=True)
     try:
         send_message(cfg, sender, reply)
     except requests.RequestException:
