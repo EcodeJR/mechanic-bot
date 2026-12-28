@@ -1,5 +1,18 @@
 # 🚗 Mechanic Bot - WhatsApp Car Parts Finder
 
+## W15 assistance mode (in progress)
+
+`BOT_ASSISTANCE_ENABLED=false` by default and requires `BOT_RELIABILITY_ENABLED=true`.
+To test the opt-in flow, set it to `true`
+and configure `PARTFINDR_WEB_URL` to the public website origin. The backend also needs
+`MECHANIC_GEO_ENABLED=true` and the owner-installed `mechanic_profile_geo` index.
+With the new mode on, the bot asks for permission before requesting a location, searches
+approved mechanic profiles and can accept a WhatsApp location. Precise coordinates are
+not stored in the conversation history; the backend receives them for the lookup.
+The initial search is 10 km and a customer may share again to search within 25 km.
+Mechanics without approved coordinates need a city and area search instead. Real-provider,
+vehicle-safety scenario, privacy and end-to-end checks are still required before use.
+
 ## W14 reliability mode (opt in)
 
 `BOT_RELIABILITY_ENABLED` defaults to `false`, retaining the original webhook behavior.
