@@ -1,5 +1,44 @@
 # 🚗 Mechanic Bot - WhatsApp Car Parts Finder
 
+## W14 reliability mode (opt in)
+
+`BOT_RELIABILITY_ENABLED` defaults to `false`, retaining the original webhook behavior.
+The original behavior does not verify POST signatures and may use the separate inventory;
+do not expose that mode as a secure webhook. In reliability mode the bot searches only
+PartFindr, checks `X-Hub-Signature-256` using the Meta app secret, handles each incoming
+message and stores short-lived state in MongoDB. Existing webhook GET verification uses
+the separate `VERIFY_TOKEN` and remains unchanged.
+
+Configure `META_APP_SECRET`, a long random `BOT_STATE_HMAC_KEY`, `BOT_MONGODB_URI`,
+`BOT_MONGODB_DATABASE`, `PARTFINDR_API_URL`, `PARTFINDR_BOT_SECRET`, `WHATSAPP_TOKEN`
+and `WHATSAPP_PHONE_ID` in the bot's environment. Never commit or share these values.
+Use a separate test database and take a backup before an index migration. After reviewing
+the target, run the following in the bot environment, substituting the intended database
+name and confirming the backup before adding the apply flags:
+
+```
+python migrate_bot_indexes.py --database <database-name>
+python migrate_bot_indexes.py --database <database-name> --apply --confirm-backup
+```
+
+The two new collections use MongoDB's unique `_id` indexes and TTL indexes on `expiresAt`.
+Conversation records expire after 24 hours and message identifiers after seven days;
+MongoDB's TTL deletion is asynchronous. Messages and sender identifiers are HMAC-hashed
+for keys, but conversation text is stored in MongoDB until expiry. The bot refuses the
+new path if the retention indexes are missing. Rotating the HMAC key makes existing
+sessions and deduplication records inaccessible until they expire. Changing the secret
+requires a coordinated rollout; do not share the key.
+
+Deduplication favors avoiding repeated replies: it records a delivery before sending.
+If processing stops after that record is written, or a WhatsApp send times out, a reply
+may be lost and a retry of the same message will not resend it. The customer can send a
+new message. This is not an exactly-once delivery guarantee. The design has not been
+validated for multiple bot instances handling messages from the same sender concurrently.
+
+Run the offline unit tests with `python -X utf8 -B -m unittest test_characterization test_reliable -v`.
+Test Meta signatures, real providers and MongoDB in an isolated environment before enabling.
+The bot still runs locally through ngrok; no deployment has been configured or approved.
+
 A WhatsApp chatbot that helps users identify and find car parts using AI vision recognition and intelligent search. Users can send photos of car parts or text queries, and the bot will identify the part, search your inventory, and provide pricing and availability information.
 
 ---

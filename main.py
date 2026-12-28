@@ -183,6 +183,9 @@ async def verify_webhook(request: Request):
     raise HTTPException(status_code=403, detail="Verification failed")
 @app.post("/webhook")
 async def receive_message(request: Request):
+    if os.getenv("BOT_RELIABILITY_ENABLED", "false").lower() == "true":
+        from reliable import receive_reliable_webhook
+        return await receive_reliable_webhook(request, groq_client, gemini_client)
     data = await request.json()
     try: 
         entry = data["entry"][0]["changes"][0]["value"]
